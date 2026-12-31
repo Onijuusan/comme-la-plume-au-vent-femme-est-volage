@@ -1,0 +1,31 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets & logs
+.env
+.env.*
+*.log
+
+# Pipeline runtime artifacts
+cache/
+checkpoints/
+output/
+atlas_index/
+test_artifacts/
+pipeline/test_artifacts/
+
+# Quarantine directory (keep empty folder via .gitkeep)
+an_idiot_sandwich/*
+!an_idiot_sandwich/.gitkeep
+
+# IDE & OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

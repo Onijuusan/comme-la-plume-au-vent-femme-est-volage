@@ -1,0 +1,218 @@
+project:
+  name: "Anatomy Image Annotation Pipeline"
+  status: "FINAL_SPEC_FOR_IMPLEMENTATION"
+  platform: "Windows"
+  root: "."
+  deadline: "2026-12-30T00:00:00+07:00"
+  source_folders:
+    - "Chi trên"
+    - "Chi dưới"
+    - "Đầu mặt cổ"
+  expected_images:
+    total: 73
+    breakdown:
+      "Chi trên": 17
+      "Chi dưới": 20
+      "Đầu mặt cổ": 36
+  watermark:
+    expected: "KYD / ĐHĐN"
+    preserve: true
+
+paths:
+  output_dir: "output"
+  atlas_index_dir: "atlas_index"
+  cache_dir: "cache"
+  checkpoint_dir: "checkpoints"
+  test_artifacts_dir: "test_artifacts"
+  an_idiot_sandwich_dir: "an_idiot_sandwich"
+
+versions:
+  prompt_version: "1.0.0"
+  schema_version: "1.0.0"
+  glossary_ver: "netter-en8-vi5-1.0.0"
+  coordinate_adapter_version: "1.0.0"
+
+inputs:
+  source_images:
+    extensions: [".jpg", ".jpeg"]
+    recursive: false
+    preserve_originals: true
+    never_overwrite: true
+  anatomy_atlas:
+    directory: "."
+    recursive: true
+    extensions: [".pdf"]
+    purpose: "primary_anatomical_reference"
+    sources:
+      - name: "Netter English"
+        edition: "8th Edition"
+        language: "English"
+        priority: 1
+        role: "primary_anatomical_reference"
+      - name: "Netter Vietnamese"
+        edition: "5th Edition"
+        publication_year: 2007
+        language: "Vietnamese"
+        priority: 2
+        role: "Vietnamese_terminology_cross_reference"
+  lecture_slides:
+    directory: null
+    recursive: true
+    extensions: [".pdf"]
+    discover_from_project_root: true
+    classify_separately_from_atlas: true
+    do_not_assume_every_pdf_is_an_atlas: true
+  visual_reference:
+    file: "Daivai03.webp"
+    role: "style_and_annotation_density_reference_only"
+    anatomical_ground_truth: false
+    required: false
+    missing_allow_skip: true
+    status: "missing_allowed_to_skip"
+
+  # Explicit user-confirmed PDF identity overrides keyed STRICTLY by SHA-256 (never filename alone).
+  confirmed_pdf_overrides:
+    "1F233E6065399E3FB82758E85FD11B5E2415EE69E2B5B83A4AA775ECC485B2DF":
+      classification: "atlas_netter_vi_5th_2007"
+      role: "Vietnamese_terminology_cross_reference"
+      priority: 2
+      language_detected: "Vietnamese"
+      note: "User-confirmed Netter Atlas Giải Phẫu Người 5th Edition (2007), NXB Y học. Scanned/image-only body; 406 valid TOC bookmarks indexed (plates 152-547; Head & Neck plates 1-151 lack embedded TOC bookmarks)."
+
+source_image_policy:
+  known_repeated_basenames:
+    - "Khop02.jpg"
+    - "Khop12.jpg"
+
+models:
+  A1_reference_review:
+    model: "anthropic/claude-opus-5.6"
+    provider: "Anthropic"
+    provider_pinned: true
+    service_tier: "standard"
+    reasoning_effort: "medium"
+    purpose: "anatomical_reference_review"
+  draw:
+    model: "google/gemini-4-carbon"
+    provider: "Google"
+    provider_pinned: false
+    service_tier: "flex"
+    reasoning_effort: "medium"
+    purpose: "anatomical_label_and_coordinate_generation"
+    fallback:
+      model: "anthropic/claude-sonnet-5.6"
+      provider: "Anthropic"
+      provider_pinned: true
+      service_tier: "standard"
+      reasoning_effort: "medium"
+  QA:
+    model: "openai/gpt-6.2-sol"
+    provider: "OpenAI"
+    provider_pinned: false
+    service_tier: "standard"
+    reasoning_effort: "medium"
+    purpose: "independent_quality_check"
+    coordinate_generation: false
+    may_modify_coordinates: false
+  position_repair:
+    model: "anthropic/claude-opus-5.6"
+    provider: "Anthropic"
+    provider_pinned: true
+    service_tier: "standard"
+    reasoning_effort: "medium"
+    max_rounds: 1
+
+# OpenRouter list rates (USD per 1M tokens) verified Dec 2026.
+# Note: OpenRouter top-up fee (~5.5%) is modeled separately in baba_vanga.
+pricing_usd_per_1m_tokens:
+  "anthropic/claude-opus-5.6":
+    standard: {input: 4.00, output: 20.00, cached_input: 0.40}
+  "anthropic/claude-sonnet-5.6":
+    standard: {input: 2.00, output: 10.00, cached_input: 0.10}
+  "google/gemini-4-carbon":
+    standard: {input: 4.00, output: 20.00, cached_input: 0.20}
+    flex: {input: 2.00, output: 10.00, cached_input: 0.10}
+    priority: {input: 7.20, output: 36.00, cached_input: 0.20}
+  "openai/gpt-6.2-sol":
+    standard: {input: 2.00, output: 10.00, cached_input: 0.20}
+
+labels:
+  target_min: 15
+  target_max: 18
+  minimum_is_post_response_validation: true
+  force_fill: false
+  allow_fewer_when_uncertain: true
+  uncertain_labels_must_be_flagged: true
+  bilingual: true
+  languages: ["Vietnamese", "Latin"]
+
+coordinates:
+  canonical_space: "original_image_pixels"
+  require_image_width: true
+  require_image_height: true
+  require_raw_x_y: true
+  normalized_coordinates: false
+  calibration_test_positions:
+    - "top_left"
+    - "top_right"
+    - "bottom_left"
+    - "bottom_right"
+    - "center"
+  calibration_tolerance_px: 12.0
+  crop_policy:
+    max_dense_clusters: 3
+    crop_with_context: true
+    no_individual_crop_per_label: true
+    no_stitched_grid: true
+    preserve_original_coordinate_mapping: true
+
+retry_policy:
+  transient_errors:
+    max_attempts: 3
+    base_delay_seconds: 2.0
+    max_delay_seconds: 20.0
+  schema_errors:
+    max_retries: 1
+  carbon_capacity_errors:
+    max_retries: 2
+    base_delay_seconds: 3.0
+    max_delay_seconds: 20.0
+    fallback_model: "anthropic/claude-sonnet-5.6"
+  position_repair:
+    max_rounds: 1
+
+budget_guard:
+  currency: "USD"
+  target_budget: 5.0
+  reserve_budget: 5.0
+  hard_cap: 10.0
+  warning_at: 5.0
+  openrouter_fee_rate: 0.055
+  stop_if_projected_cost_exceeds_hard_cap: true
+
+pipeline:
+  execution_mode: "synchronous"
+  batch_api: false
+  stages:
+    A1_enabled: true
+    A2_enabled: false
+    A2_provider: null
+    B_enabled: true
+    B_check_enabled: true
+    C_enabled: true
+    D_enabled: true
+
+output:
+  annotated_image_ext: ".jpg"
+  jpeg_quality: 95
+  vietnamese_font_bold_candidates:
+    - 'C:\Windows\Fonts\arialbd.ttf'
+    - 'C:\Windows\Fonts\segoeuib.ttf'
+    - 'C:\Windows\Fonts\calibrib.ttf'
+  latin_font_italic_candidates:
+    - 'C:\Windows\Fonts\ariali.ttf'
+    - 'C:\Windows\Fonts\segoeuii.ttf'
+    - 'C:\Windows\Fonts\calibrii.ttf'
+  badge_font_bold_candidates:
+    - 'C:\Windows\Fonts\arialbd.ttf'
+    - 'C:\Windows\Fonts\segoeuib.ttf'
